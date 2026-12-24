@@ -64,16 +64,37 @@ def write_brightness(v):
         return False
 
 
+def discover_event(exact=None, contains=None, fallback=""):
+    """Find /dev/input/eventN by the sysfs device name (numbers change on reboot)."""
+    try:
+        import glob
+        for syspath in sorted(glob.glob("/sys/class/input/event*")):
+            try:
+                with open(os.path.join(syspath, "device", "name"), "r") as f:
+                    name = f.read().strip()
+            except Exception:
+                continue
+            if (exact is not None and name == exact) or (contains is not None and contains in name):
+                ev = os.path.basename(syspath)
+                path = "/dev/input/" + ev
+                if os.path.exists(path):
+                    return path
+    except Exception:
+        pass
+    return fallback
+
+
 class KeyDaemon:
     def __init__(self):
         self.devs = []
         self.fds = []
-        for name, path in (
-            ("power", os.environ.get("NX_KEYD_POWER_DEV", "/dev/input/event3")),
-            ("volup", os.environ.get("NX_KEYD_VOLUP_DEV", "/dev/input/event0")),
-            ("voldown", os.environ.get("NX_KEYD_VOLDOWN_DEV", "/dev/input/event4")),
-            ("jack", os.environ.get("NX_KEYD_JACK_DEV", "/dev/input/event10")),
+        for name, env, exact, contains, fallback in (
+            ("power", "NX_KEYD_POWER_DEV", "pmic_pwrkey", None, "/dev/input/event4"),
+            ("volup", "NX_KEYD_VOLUP_DEV", "gpio-keys", None, "/dev/input/event1"),
+            ("voldown", "NX_KEYD_VOLDOWN_DEV", "pmic_resin", None, "/dev/input/event5"),
+            ("jack", "NX_KEYD_JACK_DEV", None, "Button Jack", "/dev/input/event10"),
         ):
+            path = os.environ.get(env) or discover_event(exact=exact, contains=contains, fallback=fallback)
             try:
                 fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
                 self.devs.append((fd, name, path))

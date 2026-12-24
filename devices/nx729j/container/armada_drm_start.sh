@@ -36,22 +36,22 @@ rm -f /run/nx-sysbus.sock /run/user/1000/bus /run/user/1000/bus.pid \
 mkdir -p /dev/dri /dev/input /run/udev/data /tmp/.X11-unix
 [ -c /dev/dri/card0 ] || mknod /dev/dri/card0 c 226 0 2>/dev/null || true
 [ -c /dev/dri/renderD128 ] || mknod /dev/dri/renderD128 c 226 128 2>/dev/null || true
-[ -c /dev/input/event8 ] || mknod /dev/input/event8 c 13 72 2>/dev/null || true
-# Hardware keys for nx-keyd: event0=volume up, event3=power, event4=volume down, event10=headset jack
-[ -c /dev/input/event0 ] || mknod /dev/input/event0 c 13 64 2>/dev/null || true
-[ -c /dev/input/event3 ] || mknod /dev/input/event3 c 13 67 2>/dev/null || true
-[ -c /dev/input/event4 ] || mknod /dev/input/event4 c 13 68 2>/dev/null || true
-[ -c /dev/input/event10 ] || mknod /dev/input/event10 c 13 74 2>/dev/null || true
 chmod 1777 /tmp/.X11-unix 2>/dev/null || true
-chmod 666 /dev/dri/card0 /dev/dri/renderD128 /dev/kgsl-3d0 /dev/input/event8 \
-  /dev/input/event0 /dev/input/event3 /dev/input/event4 /dev/input/event10 2>/dev/null || true
+chmod 666 /dev/dri/card0 /dev/dri/renderD128 /dev/kgsl-3d0 2>/dev/null || true
+# Input event numbers change across Android reboots; discover them from /sys.
+/opt/nx-drm/nx-input-setup.sh
+[ -f /run/nx-input.env ] && . /run/nx-input.env
 mkdir -p /dev/dma_heap
 [ -c /dev/dma_heap/system ] || mknod /dev/dma_heap/system c 249 1 2>/dev/null || true
 [ -c /dev/dma_heap/qcom,system ] || mknod /dev/dma_heap/qcom,system c 249 0 2>/dev/null || true
 chmod 666 /dev/dma_heap/system /dev/dma_heap/qcom,system 2>/dev/null || true
 printf 'Q:100\nE:DEVPATH=/devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0\nE:MAJOR=226\nE:MINOR=0\nE:SUBSYSTEM=drm\nE:DEVTYPE=drm_minor\nE:DEVNAME=dri/card0\nE:DRIVER=vmwgfx\nH:uaccess\nH:seat\n' > /run/udev/data/c226:0
 printf 'Q:101\nE:DEVPATH=/devices/platform/soc/ae00000.qcom,mdss_mdp/drm/renderD128\nE:MAJOR=226\nE:MINOR=128\nE:SUBSYSTEM=drm\nE:DEVTYPE=drm_minor\nE:DEVNAME=dri/renderD128\nE:DRIVER=vmwgfx\nH:uaccess\nH:seat\n' > /run/udev/data/c226:128
-printf 'Q:100\nE:DEVPATH=/devices/virtual/input/input8\nE:MAJOR=13\nE:MINOR=72\nE:SUBSYSTEM=input\nE:DEVNAME=input/event8\nE:ID_INPUT=1\nE:ID_INPUT_TOUCH=1\nE:ID_INPUT_TOUCHSCREEN=1\nE:LIBINPUT_DEVICE_GROUP=11/6/15d9:goodix_ts\nH:uaccess\nH:seat\n' > /run/udev/data/c13:72
+TOUCH_EVENT="${NX_TOUCH_EVENT:-event8}"
+TOUCH_NUM="${TOUCH_EVENT#event}"
+TOUCH_MINOR=$((64 + TOUCH_NUM))
+printf 'Q:100\nE:DEVPATH=/devices/virtual/input/input%s\nE:MAJOR=13\nE:MINOR=%s\nE:SUBSYSTEM=input\nE:DEVNAME=input/%s\nE:ID_INPUT=1\nE:ID_INPUT_TOUCH=1\nE:ID_INPUT_TOUCHSCREEN=1\nE:LIBINPUT_DEVICE_GROUP=11/6/15d9:goodix_ts\nH:uaccess\nH:seat\n' \
+  "$TOUCH_NUM" "$TOUCH_MINOR" "$TOUCH_EVENT" > "/run/udev/data/c13:$TOUCH_MINOR"
 chmod -R a+rX /run/udev
 
 # 3) private system bus + mock logind
@@ -114,6 +114,11 @@ fi
 # 6) Plasma session components as armada on the same session bus
 PLENV="PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/var/home/armada USER=armada LOGNAME=armada XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus WAYLAND_DISPLAY=wayland-0 DISPLAY=$XDISP XDG_CURRENT_DESKTOP=KDE XDG_SESSION_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_SESSION_TYPE=wayland DESKTOP_SESSION=plasma LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 LANGUAGE=zh_CN:zh QT_QPA_PLATFORM=wayland XDG_MENU_PREFIX=plasma- MESA_LOADER_DRIVER_OVERRIDE=kgsl GALLIUM_DRIVER=kgsl FD_FORCE_KGSL=1"
 
+# Plasma's own global shortcuts handle Volume Up/Down (native OSD); set 2% step
+# and keep keyd from also adjusting the sink (which caused 2% + 5% jumps).
+runuser -u armada -- env -i $PLENV /usr/bin/kwriteconfig6 --file plasmaparc --group General --key VolumeStep 2 >/dev/null 2>&1 || true
+runuser -u armada -- env -i $PLENV /usr/bin/kwriteconfig6 --file plasmaparc --group General --key RaiseMaximumVolume true >/dev/null 2>&1 || true
+
 nohup setsid runuser -u armada -- env -i $PLENV /usr/libexec/kactivitymanagerd > "$LOG/kactivity.log" 2>&1 < /dev/null &
 sleep 1
 nohup setsid runuser -u armada -- env -i $PLENV /usr/bin/kded6 > "$LOG/kded.log" 2>&1 < /dev/null &
@@ -126,9 +131,10 @@ runuser -u armada -- env -i $PLENV /opt/nx-drm/nx-ensure-battery-applet.sh >> "$
 
 echo 1000 > /sys/class/backlight/panel0-backlight/brightness 2>/dev/null || true
 
-# 7) hardware key daemon (volume keys, power short/long, power+vol-down screenshot)
+# 7) hardware key daemon (power short/long and power+vol-down screenshot; Plasma
+# handles Volume Up/Down itself with the 2% VolumeStep configured above)
 rm -f "$LOG/keys.log"
-nohup setsid runuser -u armada -- env -i $PLENV /usr/bin/python3 /opt/nx-drm/nx-keyd.py > "$LOG/keys.log" 2>&1 < /dev/null &
+nohup setsid runuser -u armada -- env -i $PLENV NX_KEYD_NO_VOLUME=1 /usr/bin/python3 /opt/nx-drm/nx-keyd.py > "$LOG/keys.log" 2>&1 < /dev/null &
 echo $! > /run/nx-keyd.pid
 sleep 0.5
 

@@ -31,15 +31,20 @@ rm -rf /run/user/1000/wayland-* /run/user/1000/bus /run/user/1000/bus.pid \
 mkdir -p /dev/dri /dev/input /run/udev/data /tmp/.X11-unix /run/user/1000
 [ -c /dev/dri/card0 ] || mknod /dev/dri/card0 c 226 0 2>/dev/null || true
 [ -c /dev/dri/renderD128 ] || mknod /dev/dri/renderD128 c 226 128 2>/dev/null || true
-[ -c /dev/input/event8 ] || mknod /dev/input/event8 c 13 72 2>/dev/null || true
 chmod 1777 /tmp/.X11-unix 2>/dev/null || true
 chown 1000:1000 /run/user/1000
 chmod 700 /run/user/1000
-chmod 666 /dev/dri/card0 /dev/dri/renderD128 /dev/kgsl-3d0 /dev/input/event8 \
-          /dev/dma_heap/system /dev/dma_heap/qcom,system /dev/uinput /dev/uhid 2>/dev/null || true
+chmod 666 /dev/dri/card0 /dev/dri/renderD128 /dev/kgsl-3d0 /dev/dma_heap/system \
+          /dev/dma_heap/qcom,system /dev/uinput /dev/uhid 2>/dev/null || true
+/opt/nx-drm/nx-input-setup.sh
+[ -f /run/nx-input.env ] && . /run/nx-input.env
 printf 'Q:100\nE:DEVPATH=/devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0\nE:MAJOR=226\nE:MINOR=0\nE:SUBSYSTEM=drm\nE:DEVTYPE=drm_minor\nE:DEVNAME=dri/card0\nE:DRIVER=vmwgfx\nH:uaccess\nH:seat\n' > /run/udev/data/c226:0
 printf 'Q:101\nE:DEVPATH=/devices/platform/soc/ae00000.qcom,mdss_mdp/drm/renderD128\nE:MAJOR=226\nE:MINOR=128\nE:SUBSYSTEM=drm\nE:DEVTYPE=drm_minor\nE:DEVNAME=dri/renderD128\nE:DRIVER=vmwgfx\nH:uaccess\nH:seat\n' > /run/udev/data/c226:128
-printf 'Q:100\nE:DEVPATH=/devices/virtual/input/input8\nE:MAJOR=13\nE:MINOR=72\nE:SUBSYSTEM=input\nE:DEVNAME=input/event8\nE:ID_INPUT=1\nE:ID_INPUT_TOUCH=1\nE:ID_INPUT_TOUCHSCREEN=1\nE:LIBINPUT_DEVICE_GROUP=11/6/15d9:goodix_ts\nH:uaccess\nH:seat\n' > /run/udev/data/c13:72
+TOUCH_EVENT="${NX_TOUCH_EVENT:-event8}"
+TOUCH_NUM="${TOUCH_EVENT#event}"
+TOUCH_MINOR=$((64 + TOUCH_NUM))
+printf 'Q:100\nE:DEVPATH=/devices/virtual/input/input%s\nE:MAJOR=13\nE:MINOR=%s\nE:SUBSYSTEM=input\nE:DEVNAME=input/%s\nE:ID_INPUT=1\nE:ID_INPUT_TOUCH=1\nE:ID_INPUT_TOUCHSCREEN=1\nE:LIBINPUT_DEVICE_GROUP=11/6/15d9:goodix_ts\nH:uaccess\nH:seat\n' \
+  "$TOUCH_NUM" "$TOUCH_MINOR" "$TOUCH_EVENT" > "/run/udev/data/c13:$TOUCH_MINOR"
 chmod -R a+rX /run/udev
 
 # 4) user session bus

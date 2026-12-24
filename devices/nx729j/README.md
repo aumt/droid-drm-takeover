@@ -22,7 +22,7 @@ composer、root 脚本负责切换与交还），但生命周期脚本针对 **D
 | 宿主部署 | Android 侧脚本与 `aa-bridge`/`nx-bt-bridge` 随 KernelSU 模块 `nx_enter_drm` 安装，位于 `/data/adb/modules/nx_enter_drm/android/`；运行期状态/日志仍在 `/data/local/tmp`（临时数据，可自动重建）。仅 `nx-bt-bridge` 因 Android linker namespace 限制，每次进入时自动复制到 `/data/local/tmp/nx_enter_drm_runtime/` 运行 |
 | 显示 | `DSI-1`，原生 1116×2480@120，KWin DRM + XWayland 横屏（2480×1116）；背光 `/sys/class/backlight/panel0-backlight/brightness`（armada 属 `wheel`，可写） |
 | 触摸 | `goodix_ts` → `/dev/input/event8`（`mknod` + udev 合成记录） |
-| 硬件按键 | `event3`=KEY_POWER、`event0`=KEY_VOLUMEUP、`event4`=KEY_VOLUMEDOWN、`event10`=耳机按键 |
+| 硬件按键 | Android 重启后 event 编号会变化，由 `nx-input-setup.sh` 按 `/sys/class/input/event*/device/name` 动态发现：`pmic_pwrkey`=KEY_POWER、`gpio-keys`=KEY_VOLUMEUP、`pmic_resin`=KEY_VOLUMEDOWN、`Button Jack`=耳机按键；触摸 `goodix_ts` 同样动态识别 |
 | 音频 | 无 AIDL `android.hardware.audio.core.IModule`；改用 **AAudio 路线**（`aa-bridge` + 容器 PipeWire null sink monitor 经 TCP 44777 喂入） |
 | 蓝牙 | 仅 **HIDL** `android.hardware.bluetooth@1.{0,1}::IBluetoothHci/default`，无 AIDL 蓝牙 HAL；内核直连 WCN7850 在 NVM 下载阶段 `0xfc00 tx timeout`，改用用户态 HIDL→HCI 桥 |
 | WiFi | 容器 `NetworkManager` 直管宿主机 `wlan0`（共享 netns）；需屏蔽容器 udev 的 predictable naming，并加 `ip rule pref 31000 lookup main` |
@@ -65,7 +65,8 @@ devices/nx729j/
 │       ├── worker.sh         # 调 android/ 下的 prep/restore，并启动容器 DRM 会话
 │       └── start.png         # 模块动作图标
 ├── container/                # 部署到容器 /opt/nx-drm
-│   ├── armada_drm_start.sh / armada_drm_stop.sh       # Plasma DRM 会话
+│   ├── armada_drm_start.sh / armada_drm_stop.sh       # Plasma DRM 会话（含动态输入节点发现、Plasma 音量步进 2%）
+│   ├── nx-input-setup.sh       # 按 sysfs 名称动态 mknod 输入节点，写 /run/nx-input.env
 │   ├── armada_gamemode_start.sh / armada_gamemode_stop.sh  # Steam Game Mode（gamescope）
 │   ├── nx-audio-start.sh / nx-audio-stop.sh / nx-audio-feeder.sh
 │   ├── nx-keyd.py              # 按键守护：音量 ±（2% 步进）、电源短按背光、长按电源菜单、电源+音量下截屏
@@ -133,7 +134,7 @@ Release 资产同时提供：
 
 - KWin/Plasma DRM 上屏、触摸、WiFi 接管及返回 Android 后恢复；Steam Game Mode 切换
 - AAudio 音频外放（`FMT=PCM_I16`，48000 Hz，双声道；`droid_out` 音量 100%；Android 扬声器音量键修正为 150）
-- 硬件按键：音量 ± 2% 步进、电源短按息屏/亮屏、电源长按弹出 PySide6 菜单、电源+音量下 `spectacle` 截屏
+- 硬件按键：由 `nx-input-setup.sh` 动态发现 input 节点（不再写死 event 编号）；音量 ± 交给 Plasma 原生 `kmix`/kglobalaccel 处理，`plasmaparc` 设 `VolumeStep=2`、`RaiseMaximumVolume=true`，`nx-keyd.py` 在 Plasma 下传 `NX_KEYD_NO_VOLUME=1` 避免与 keyd 叠加（此前 2% + Plasma 默认 5% 会出现“按一次动很多”）；电源短按息屏/亮屏、电源长按弹出 PySide6 菜单、电源+音量下 `spectacle` 截屏
 - Plasma 面板原生电池 applet（真实系统总线 UPower；不启动 PowerDevil/悬浮窗）
 - HIDL 蓝牙桥：容器 `btmgmt info` 出现 `hci0`，`bluetoothctl show` 为 `Powered: yes`，`scan on` 可发现附近 BLE 设备；返回 Android 时桥停止、`hci0` 自动注销，Android 正常启动
 - 交还路径：重启 zygote 前先停 netd，避免 `netd.rc` 的 onrestart 级联导致 `zygote_secondary` 卡在 init 子进程；失败时日志落 `/data/local/tmp/nx_restore_stuck/` 并自动重启兜底
