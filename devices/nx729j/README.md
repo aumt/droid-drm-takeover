@@ -134,7 +134,7 @@ Release 资产同时提供：
 
 - KWin/Plasma DRM 上屏、触摸、WiFi 接管及返回 Android 后恢复；Steam Game Mode 切换
 - AAudio 音频外放（`FMT=PCM_I16`，48000 Hz，双声道；`droid_out` 音量 100%；Android 扬声器音量键修正为 150）
-- 硬件按键：由 `nx-input-setup.sh` 动态发现 input 节点（不再写死 event 编号）；音量 ± 交给 Plasma 原生 `kmix`/kglobalaccel 处理，`plasmaparc` 设 `VolumeStep=2`、`RaiseMaximumVolume=true`，`nx-keyd.py` 在 Plasma 下传 `NX_KEYD_NO_VOLUME=1` 避免与 keyd 叠加（此前 2% + Plasma 默认 5% 会出现“按一次动很多”）；电源短按息屏/亮屏、电源长按弹出 PySide6 菜单、电源+音量下 `spectacle` 截屏
+- 硬件按键：由 `nx-input-setup.sh` 动态发现 input 节点（不再写死 event 编号）；音量 ± 由 `nx-keyd.py` 处理（2% 步进，上限 1.5），启动 Plasma 前把 `kglobalshortcutsrc` 的 `kmix` 音量全局快捷键写成 `none`，避免 keyd 2% 与 Plasma 默认 5%（或 2%）叠加；电源+音量下由 keyd 识别为 chord，只触发 `spectacle` 截屏、不调音量，因此截图画面不会出现音量条/OSD；电源短按息屏/亮屏、电源长按弹出 PySide6 菜单
 - Plasma 面板原生电池 applet（真实系统总线 UPower；不启动 PowerDevil/悬浮窗）
 - HIDL 蓝牙桥：容器 `btmgmt info` 出现 `hci0`，`bluetoothctl show` 为 `Powered: yes`，`scan on` 可发现附近 BLE 设备；返回 Android 时桥停止、`hci0` 自动注销，Android 正常启动
 - 交还路径：重启 zygote 前先停 netd，避免 `netd.rc` 的 onrestart 级联导致 `zygote_secondary` 卡在 init 子进程；失败时日志落 `/data/local/tmp/nx_restore_stuck/` 并自动重启兜底

@@ -74,6 +74,17 @@ chmod 666 /run/user/1000/bus 2>/dev/null || true
 # 4b) container audio: PipeWire/Pulse null sink -> Android aa-bridge
 /opt/nx-drm/nx-audio-start.sh || true
 
+# Write KDE configs before KWin starts (KWin caches global shortcuts at startup).
+CFGENV="PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/var/home/armada USER=armada LOGNAME=armada XDG_RUNTIME_DIR=/run/user/1000"
+# nx-keyd owns the hardware Volume Up/Down keys (2% step + chord suppression for
+# Power+VolumeDown screenshots). Disable Plasma's kmix volume global shortcuts so
+# Plasma does not also adjust volume / show its OSD when the chord is pressed.
+runuser -u armada -- env -i $CFGENV /usr/bin/kwriteconfig6 --file plasmaparc --group General --key VolumeStep 2 >/dev/null 2>&1 || true
+runuser -u armada -- env -i $CFGENV /usr/bin/kwriteconfig6 --file plasmaparc --group General --key RaiseMaximumVolume true >/dev/null 2>&1 || true
+for k in decrease_volume increase_volume decrease_volume_small increase_volume_small; do
+  runuser -u armada -- env -i $CFGENV /usr/bin/kwriteconfig6 --file kglobalshortcutsrc --group kmix --key "$k" none,none,disabled >/dev/null 2>&1 || true
+done
+
 # 5) KWin DRM + Xwayland via kwinwrap_nx
 rm -f "$LOG/kwinwrap.log" "$LOG/kwin.log" "$LOG/kactivity.log" "$LOG/kded.log" "$LOG/plasma.log"
 env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/var/home/armada USER=armada LOGNAME=armada \
@@ -114,11 +125,6 @@ fi
 # 6) Plasma session components as armada on the same session bus
 PLENV="PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/var/home/armada USER=armada LOGNAME=armada XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus WAYLAND_DISPLAY=wayland-0 DISPLAY=$XDISP XDG_CURRENT_DESKTOP=KDE XDG_SESSION_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_SESSION_TYPE=wayland DESKTOP_SESSION=plasma LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 LANGUAGE=zh_CN:zh QT_QPA_PLATFORM=wayland XDG_MENU_PREFIX=plasma- MESA_LOADER_DRIVER_OVERRIDE=kgsl GALLIUM_DRIVER=kgsl FD_FORCE_KGSL=1"
 
-# Plasma's own global shortcuts handle Volume Up/Down (native OSD); set 2% step
-# and keep keyd from also adjusting the sink (which caused 2% + 5% jumps).
-runuser -u armada -- env -i $PLENV /usr/bin/kwriteconfig6 --file plasmaparc --group General --key VolumeStep 2 >/dev/null 2>&1 || true
-runuser -u armada -- env -i $PLENV /usr/bin/kwriteconfig6 --file plasmaparc --group General --key RaiseMaximumVolume true >/dev/null 2>&1 || true
-
 nohup setsid runuser -u armada -- env -i $PLENV /usr/libexec/kactivitymanagerd > "$LOG/kactivity.log" 2>&1 < /dev/null &
 sleep 1
 nohup setsid runuser -u armada -- env -i $PLENV /usr/bin/kded6 > "$LOG/kded.log" 2>&1 < /dev/null &
@@ -131,10 +137,9 @@ runuser -u armada -- env -i $PLENV /opt/nx-drm/nx-ensure-battery-applet.sh >> "$
 
 echo 1000 > /sys/class/backlight/panel0-backlight/brightness 2>/dev/null || true
 
-# 7) hardware key daemon (power short/long and power+vol-down screenshot; Plasma
-# handles Volume Up/Down itself with the 2% VolumeStep configured above)
+# 7) hardware key daemon (volume 2% step, power short/long, power+vol-down screenshot)
 rm -f "$LOG/keys.log"
-nohup setsid runuser -u armada -- env -i $PLENV NX_KEYD_NO_VOLUME=1 /usr/bin/python3 /opt/nx-drm/nx-keyd.py > "$LOG/keys.log" 2>&1 < /dev/null &
+nohup setsid runuser -u armada -- env -i $PLENV /usr/bin/python3 /opt/nx-drm/nx-keyd.py > "$LOG/keys.log" 2>&1 < /dev/null &
 echo $! > /run/nx-keyd.pid
 sleep 0.5
 
