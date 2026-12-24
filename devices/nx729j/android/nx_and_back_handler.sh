@@ -1,0 +1,44 @@
+#!/system/bin/sh
+# Triggered by a local TCP connection from the Armada container.
+# First line is the command: back (default) | reboot | shutdown
+LOG=/data/local/tmp/nx_and_back.log
+CMD=$(head -n 1 2>/dev/null | tr -d '\r\n \t')
+CMD=${CMD:-back}
+
+# Important: detach stdin from the TCP socket (cmd/settings fail with
+# "Failed transaction" when stdin is a socket).
+exec < /dev/null >> "$LOG" 2>&1
+echo "=== $(date) request cmd=$CMD ==="
+
+DS=/system/bin/droidspaces
+case "$CMD" in
+  reboot)
+    echo "power: reboot"
+    timeout 8 "$DS" -n Armada run -- /opt/nx-drm/nx-stop-display.sh >> "$LOG" 2>&1 || true
+    sleep 0.5
+    setprop sys.powerctl reboot
+    ;;
+  shutdown)
+    echo "power: shutdown"
+    timeout 8 "$DS" -n Armada run -- /opt/nx-drm/nx-stop-display.sh >> "$LOG" 2>&1 || true
+    sleep 0.5
+    setprop sys.powerctl shutdown
+    ;;
+  logout)
+    echo "logout: restarting Armada DRM session (Android stays frozen)"
+    timeout 120 "$DS" -n Armada run -- sh -c \
+      '/opt/nx-drm/armada_drm_stop.sh; sleep 1; /opt/nx-drm/armada_drm_start.sh' >> "$LOG" 2>&1
+    echo "logout: session restarted rc=$?"
+    ;;
+  *)
+    if [ "$CMD" != "back" ]; then
+      echo "unknown cmd '$CMD', treating as back"
+    fi
+    # Stop Game Mode or Plasma/KWin DRM session inside the container.
+    "$DS" -n Armada run -- /opt/nx-drm/nx-stop-display.sh
+    sleep 1
+    # Release the CRTC / return to Android userspace.
+    /data/local/tmp/nx_armada_drm_restore.sh
+    ;;
+esac
+echo "=== $(date) done ==="

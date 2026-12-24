@@ -16,6 +16,33 @@ peripherals, on-device speaker audio during takeover rounds, and container-manag
 > the known worst case is a long-press power-button forced reboot (data survives, unsaved
 > work is lost).
 
+## NX729J (RedMagic 8S Pro) port (this fork)
+
+This fork adds a **Droidspaces Armada (KDE Plasma 6 / KWin DRM)** port for the NX729J:
+
+- **Device**: RedMagic 8S Pro (`NX729J`, SM8550, Android 14 `UKQ1.230917.001`, KernelSU,
+  vendor 5.15.104 kernel, Droidspaces `Armada` container, full HW access / shared host network).
+- **Projects adapted**:
+  - **Droid DRM Takeover (this repo)**: same KWin DRM takeover/handover model, but with
+    `devices/nx729j/` (`nx_armada_drm_prep.sh` / `nx_armada_drm_restore.sh` on Android and
+    `armada_drm_start.sh` / `armada_drm_stop.sh` inside Armada) managing the session.
+  - **droid-audio-bridge**: NX729J has no AIDL audio HAL, so this port uses an AAudio route
+    (`aa-bridge` + PipeWire monitor over TCP 44777) and fixes Nubia's separate speaker media
+    volume key (`volume_music_speaker`, 0..150; very low values are nearly inaudible).
+  - **droid-bluetooth-bridge**: NX729J only exposes HIDL 1.1 `IBluetoothHci`; this port uses
+    the vendor `libbt-hidlclient.so` as the HIDL client and registers `hci0` for container
+    BlueZ through a pty with `N_HCI`/H4. It also rewrites WCN7850's `Command Disallowed` reply
+    to `0x0c5a` (Read Default Data Reporting); BLE scanning works (bond keys are not shared
+    with Android).
+- **Other verified features**: KWin/Plasma and Steam Game Mode switching, volume ± (2% steps),
+  power short-press screen off/on, long-press 2x2 power menu (exit DRM / logout / reboot /
+  shutdown), power+volume-down screenshot, native Plasma battery applet, WiFi takeover via
+  NetworkManager and restore, and stopping netd before zygote restart to avoid a wedged
+  `zygote_secondary`.
+- **Status/limits**: verified on NX729J only; Bluetooth HID/A2DP peripherals and cross-Android
+  bond sharing are untested; the upstream `desk-takeover.sh` / installer do not target NX729J.
+  See [devices/nx729j/README.md](devices/nx729j/README.md) for details, layout, build and deploy.
+
 ## How it works
 
 The hard part is not the userspace GPU driver (the rendering stack is untouched) but

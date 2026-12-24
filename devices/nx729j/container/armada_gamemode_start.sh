@@ -1,0 +1,79 @@
+#!/bin/bash
+# Armada (Droidspaces) Steam Game Mode via gamescope DRM — run as root inside container.
+# Prereq: Android SF/composer already stopped; this script stops the KWin/Plasma DRM session first.
+set -u
+LOG=/opt/nx-drm/logs
+mkdir -p "$LOG"
+exec >>"$LOG/gamemode_start.log" 2>&1
+echo "=== $(date '+%F %T') armada-gamemode start ==="
+
+# Keep the container's systemd-udevd from renaming host wlan0/p2p0 to wlp1s0.
+mkdir -p /etc/udev/rules.d
+[ -e /etc/udev/rules.d/80-net-setup-link.rules ] || ln -sf /dev/null /etc/udev/rules.d/80-net-setup-link.rules
+udevadm control --reload 2>/dev/null || true
+
+# 1) stop KDE DRM session if present
+if pgrep -f '/opt/nx-drm/kwinwrap_nx' >/dev/null 2>&1 || pgrep -u armada -f 'kwin_wayland' >/dev/null 2>&1; then
+  /opt/nx-drm/armada_drm_stop.sh
+fi
+
+# 2) clean previous gamemode leftovers
+pkill -TERM -u armada -f 'gamescope-session-plus|gamescope|steamwebhelper|steam_notif_daemon|mangoapp|steamrtarm64/steam|SteamLaunch' 2>/dev/null || true
+sleep 1
+pkill -KILL -u armada -f 'gamescope-session-plus|gamescope|steamwebhelper|steam_notif_daemon|mangoapp|steamrtarm64/steam|SteamLaunch' 2>/dev/null || true
+[ -f /run/user/1000/bus.pid ] && kill "$(cat /run/user/1000/bus.pid)" 2>/dev/null || true
+sleep 0.5
+rm -rf /run/user/1000/wayland-* /run/user/1000/bus /run/user/1000/bus.pid \
+       /run/user/1000/gamescope* /run/user/1000/gamescope-stats \
+       /tmp/chimeraos-short-session-tracker /tmp/.X11-unix/X* 2>/dev/null
+
+# 3) devices / udev records / permissions
+mkdir -p /dev/dri /dev/input /run/udev/data /tmp/.X11-unix /run/user/1000
+[ -c /dev/dri/card0 ] || mknod /dev/dri/card0 c 226 0 2>/dev/null || true
+[ -c /dev/dri/renderD128 ] || mknod /dev/dri/renderD128 c 226 128 2>/dev/null || true
+[ -c /dev/input/event8 ] || mknod /dev/input/event8 c 13 72 2>/dev/null || true
+chmod 1777 /tmp/.X11-unix 2>/dev/null || true
+chown 1000:1000 /run/user/1000
+chmod 700 /run/user/1000
+chmod 666 /dev/dri/card0 /dev/dri/renderD128 /dev/kgsl-3d0 /dev/input/event8 \
+          /dev/dma_heap/system /dev/dma_heap/qcom,system /dev/uinput /dev/uhid 2>/dev/null || true
+printf 'Q:100\nE:DEVPATH=/devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0\nE:MAJOR=226\nE:MINOR=0\nE:SUBSYSTEM=drm\nE:DEVTYPE=drm_minor\nE:DEVNAME=dri/card0\nE:DRIVER=vmwgfx\nH:uaccess\nH:seat\n' > /run/udev/data/c226:0
+printf 'Q:101\nE:DEVPATH=/devices/platform/soc/ae00000.qcom,mdss_mdp/drm/renderD128\nE:MAJOR=226\nE:MINOR=128\nE:SUBSYSTEM=drm\nE:DEVTYPE=drm_minor\nE:DEVNAME=dri/renderD128\nE:DRIVER=vmwgfx\nH:uaccess\nH:seat\n' > /run/udev/data/c226:128
+printf 'Q:100\nE:DEVPATH=/devices/virtual/input/input8\nE:MAJOR=13\nE:MINOR=72\nE:SUBSYSTEM=input\nE:DEVNAME=input/event8\nE:ID_INPUT=1\nE:ID_INPUT_TOUCH=1\nE:ID_INPUT_TOUCHSCREEN=1\nE:LIBINPUT_DEVICE_GROUP=11/6/15d9:goodix_ts\nH:uaccess\nH:seat\n' > /run/udev/data/c13:72
+chmod -R a+rX /run/udev
+
+# 4) user session bus
+setsid runuser -u armada -- env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/var/home/armada USER=armada LOGNAME=armada \
+  XDG_RUNTIME_DIR=/run/user/1000 dbus-daemon --session --address=unix:path=/run/user/1000/bus --fork --print-pid \
+  > /run/user/1000/bus.pid 2> "$LOG/gm_sessbus.log" < /dev/null
+for i in $(seq 1 30); do [ -S /run/user/1000/bus ] && break; sleep 0.2; done
+chmod 666 /run/user/1000/bus 2>/dev/null || true
+
+# 4b) container audio: PipeWire/Pulse null sink -> Android aa-bridge
+/opt/nx-drm/nx-audio-start.sh || true
+
+# 5) launch gamescope-session-plus steam as armada
+rm -f "$LOG/gamemode.log"
+GMENV="PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/var/home/armada USER=armada LOGNAME=armada \
+XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \
+LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 LANGUAGE=zh_CN:zh \
+XDG_CURRENT_DESKTOP=gamescope XDG_SESSION_DESKTOP=gamescope DESKTOP_SESSION=gamescope XDG_SESSION_TYPE=wayland \
+GAMESCOPE_BIN=/opt/nx-drm/gamescope_wrap LIBSEAT_BACKEND=noop \
+BACKEND=drm OUTPUT_CONNECTOR=DSI-1 ORIENTATION=right FORCE_COMPOSITION_ROTATION=1"
+nohup setsid runuser -u armada -- env -i $GMENV \
+  /usr/share/gamescope-session-plus/gamescope-session-plus steam \
+  > "$LOG/gamemode.log" 2>&1 < /dev/null &
+echo $! > /run/nx-armada-gamemode.pid
+
+for i in $(seq 1 60); do pgrep -u armada -x gamescope >/dev/null 2>&1 && break; sleep 0.5; done
+sleep 12
+echo 1000 > /sys/class/backlight/panel0-backlight/brightness 2>/dev/null || true
+# Bring up hci0 from the Android-host Bluetooth bridge (if present).
+nohup setsid /opt/nx-drm/nx-bt-up.sh > /dev/null 2>&1 < /dev/null &
+echo "=== status ==="
+ps -eo pid,user,args | grep -E 'gamescope|steam|Steam|mangoapp|gamescope-session' | grep -v grep | head -20
+echo "=== gamemode.log ==="
+tail -60 "$LOG/gamemode.log" 2>/dev/null
+echo "=== drm ==="
+/opt/nx-drm/nxprobe /dev/dri/card0 2>&1 | grep -E 'connector 65|crtc 176|plane 87:' | head -4
+echo "=== done ==="
