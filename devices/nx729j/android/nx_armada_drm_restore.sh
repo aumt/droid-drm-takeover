@@ -1,4 +1,8 @@
 #!/system/bin/sh
+DIR=${0%/*}
+[ "$DIR" = "$0" ] && DIR=.
+STATE=/data/local/tmp
+mkdir -p "$STATE" 2>/dev/null || true
 # Restore Android display stack after DRM takeover.
 # 1) Stop Android audio bridge and container audio/NM takeover.
 # 2) Start composer + SurfaceFlinger and wait until SF binder services are ready.
@@ -7,16 +11,16 @@
 #    DEAD_OBJECT crashes (and sometimes RescueParty reboot) on resume.
 #    Instead, cleanly restart zygote so a fresh system_server binds to the new SF.
 # 4) Wait for the new system_server to finish booting, then re-enable Android WiFi.
-LOG=/data/local/tmp/nx_enter_drm.log
-STUCKDIR=/data/local/tmp/nx_restore_stuck
+LOG=$STATE/nx_enter_drm.log
+STUCKDIR=$STATE/nx_restore_stuck
 # Stop the Bluetooth HAL bridge first (closing pty unregisters hci0 and lets
 # Android's own Bluetooth stack reclaim the HIDL HAL after zygote restart).
-/data/local/tmp/nx_bt_bridge_stop.sh >> "$LOG" 2>&1 || true
-/data/local/tmp/nx_aa_bridge_stop.sh >> "$LOG" 2>&1
+sh "$DIR/nx_bt_bridge_stop.sh" >> "$LOG" 2>&1 || true
+sh "$DIR/nx_aa_bridge_stop.sh" >> "$LOG" 2>&1
 /system/bin/droidspaces -n Armada run -- /opt/nx-drm/nx-audio-stop.sh >> "$LOG" 2>&1
 /system/bin/droidspaces -n Armada run -- /opt/nx-drm/nx-wifi-stop.sh >> "$LOG" 2>&1
 
-OLDSS=$(cat /data/local/tmp/nx_armada_sysserver.pid 2>/dev/null)
+OLDSS=$(cat $STATE/nx_armada_sysserver.pid 2>/dev/null)
 [ -n "$OLDSS" ] || OLDSS=$(pidof system_server 2>/dev/null | awk '{print $1}')
 echo qoderdbg > /sys/power/wake_unlock
 setprop ctl.start system_suspend
@@ -38,7 +42,7 @@ while [ $i -lt 80 ]; do
   i=$((i + 1))
 done
 sleep 2
-rm -f /data/local/tmp/nx_armada_sysserver.pid
+rm -f $STATE/nx_armada_sysserver.pid
 # Stop netd first. netd.rc has "onrestart restart zygote" and
 # "onrestart restart zygote_secondary"; if netd is still running when zygote
 # restarts, zygote's onrestart "restart netd" reaps netd and triggers that
@@ -134,8 +138,8 @@ if [ "$BOOTED" = 1 ]; then
 fi
 
 # Re-enable Android WiFi if the container takeover had disabled it.
-if [ -f /data/local/tmp/nx_wifi_takeover.active ]; then
-  rm -f /data/local/tmp/nx_wifi_takeover.active
+if [ -f $STATE/nx_wifi_takeover.active ]; then
+  rm -f $STATE/nx_wifi_takeover.active
   i=0
   while [ $i -lt 120 ]; do
     timeout 2 cmd wifi status >/dev/null 2>&1 && break

@@ -1,6 +1,10 @@
 #!/system/bin/sh
+DIR=${0%/*}
+[ "$DIR" = "$0" ] && DIR=.
+STATE=/data/local/tmp
+mkdir -p "$STATE" 2>/dev/null || true
 # Stop the Android-side HIDL Bluetooth HAL bridge (closing pty unregisters hci0).
-PIDF=/data/local/tmp/nx_bt_bridge.pid
+PIDF=$STATE/nx_bt_bridge.pid
 if [ -f "$PIDF" ]; then
   P=$(cat "$PIDF" 2>/dev/null)
   if [ -n "$P" ] && [ "$(cat /proc/$P/comm 2>/dev/null)" = "nx-bt-bridge" ]; then

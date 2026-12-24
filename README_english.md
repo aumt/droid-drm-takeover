@@ -39,6 +39,7 @@ This fork adds a **Droidspaces Armada (KDE Plasma 6 / KWin DRM)** port for the N
   shutdown), power+volume-down screenshot, native Plasma battery applet, WiFi takeover via
   NetworkManager and restore, and stopping netd before zygote restart to avoid a wedged
   `zygote_secondary`.
+- **Host deployment**: Android-side helper scripts and `aa-bridge` / `nx-bt-bridge` are bundled in the KernelSU module `nx_enter_drm` (`android/` inside the module); runtime state/logs still live in `/data/local/tmp` (transient and recreated automatically), and the release also ships an installable module zip, so clearing `/data/local/tmp` no longer loses the deployment.
 - **Status/limits**: verified on NX729J only; Bluetooth HID/A2DP peripherals and cross-Android
   bond sharing are untested; the upstream `desk-takeover.sh` / installer do not target NX729J.
   See [devices/nx729j/README.md](devices/nx729j/README.md) for details, layout, build and deploy.

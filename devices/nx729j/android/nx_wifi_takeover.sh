@@ -1,8 +1,12 @@
 #!/system/bin/sh
+DIR=${0%/*}
+[ "$DIR" = "$0" ] && DIR=.
+STATE=/data/local/tmp
+mkdir -p "$STATE" 2>/dev/null || true
 # Import Android saved WPA-PSK networks, disable Android WiFi, and hand wlan0
 # over to NetworkManager inside the Armada container.
-LOG=/data/local/tmp/nx_wifi_takeover.log
-ACTIVE=/data/local/tmp/nx_wifi_takeover.active
+LOG=$STATE/nx_wifi_takeover.log
+ACTIVE=$STATE/nx_wifi_takeover.active
 DS=/system/bin/droidspaces
 echo "=== $(date '+%F %T') nx_wifi_takeover begin ===" >> "$LOG"
 rm -f "$ACTIVE"

@@ -1,6 +1,10 @@
 #!/system/bin/sh
-EN=/data/local/tmp/nx_aa_bridge.enable
-PIDF=/data/local/tmp/nx_aa_bridge_supervisor.pid
+DIR=${0%/*}
+[ "$DIR" = "$0" ] && DIR=.
+STATE=/data/local/tmp
+mkdir -p "$STATE" 2>/dev/null || true
+EN=$STATE/nx_aa_bridge.enable
+PIDF=$STATE/nx_aa_bridge_supervisor.pid
 rm -f "$EN"
 if [ -f "$PIDF" ]; then
   P=$(cat "$PIDF" 2>/dev/null)

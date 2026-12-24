@@ -7,8 +7,9 @@ composer、root 脚本负责切换与交还），但生命周期脚本针对 **D
 并适配了本机特有的音频、按键、电源菜单、电池、WiFi 和 HIDL 蓝牙 HAL。
 
 > 上游 `desk-takeover.sh` / `drm-takeover.sh` / `installer/` 仍只面向 Xiaomi Pad 8 Pro
-> （`piano`）。NX729J 请使用本目录的脚本，它们已作为 `/data/local/tmp` 与容器
-> `/opt/nx-drm` 的现役版本在设备上验证。
+> （`piano`）。NX729J 请使用本目录的脚本：Android 宿主侧脚本与二进制内置于 KernelSU 模块
+> `nx_enter_drm` 的 `android/` 子目录（`/data/adb/modules/nx_enter_drm/android/`），容器侧
+> 脚本位于 `/opt/nx-drm`。两者均已作为现役版本在设备上验证。
 
 ## 设备情况
 
@@ -18,6 +19,7 @@ composer、root 脚本负责切换与交还），但生命周期脚本针对 **D
 | Android | Android 14，`UKQ1.230917.001`（user/release-keys）；KernelSU（`u:r:ksu:s0` root） |
 | 内核 | 厂商 5.15.104 树，当前为自编 `5.15.104-gdfdeec336615`（KernelSU + SUSFS + Droidspaces 补丁）。蓝牙桥方案不依赖 r4 的 `hci_qca` 直连补丁，刷回不带蓝牙补丁的同一树内核也可工作 |
 | 容器 | Droidspaces 容器 `Armada`（ArmadaOS/Fedora 44 基础，KDE Plasma 6.8.2 + KWin 6.8.2，Wayland + XWayland，`net_mode=host`，完整硬件访问） |
+| 宿主部署 | Android 侧脚本与 `aa-bridge`/`nx-bt-bridge` 随 KernelSU 模块 `nx_enter_drm` 安装，位于 `/data/adb/modules/nx_enter_drm/android/`；运行期状态/日志仍在 `/data/local/tmp`（临时数据，可自动重建）。仅 `nx-bt-bridge` 因 Android linker namespace 限制，每次进入时自动复制到 `/data/local/tmp/nx_enter_drm_runtime/` 运行 |
 | 显示 | `DSI-1`，原生 1116×2480@120，KWin DRM + XWayland 横屏（2480×1116）；背光 `/sys/class/backlight/panel0-backlight/brightness`（armada 属 `wheel`，可写） |
 | 触摸 | `goodix_ts` → `/dev/input/event8`（`mknod` + udev 合成记录） |
 | 硬件按键 | `event3`=KEY_POWER、`event0`=KEY_VOLUMEUP、`event4`=KEY_VOLUMEDOWN、`event10`=耳机按键 |
@@ -40,7 +42,7 @@ composer、root 脚本负责切换与交还），但生命周期脚本针对 **D
 ```
 devices/nx729j/
 ├── README.md
-├── android/                  # 部署到 Android 宿主 /data/local/tmp
+├── android/                  # Android 宿主辅助脚本（打包进模块的 android/ 子目录）
 │   ├── nx_armada_drm_prep.sh       # 冻结 system_server、停 SF/composer、启动音频/蓝牙桥与 WiFi 接管
 │   ├── nx_armada_drm_restore.sh    # 停桥 → 起 SF/composer → 停 netd → 重启 zygote → 恢复 WiFi
 │   ├── nx_aa_bridge_start.sh       # 启动 Android 侧 AAudio 桥（supervisor）
@@ -49,10 +51,19 @@ devices/nx729j/
 │   ├── nx_and_back_listener_start.sh  # 127.0.0.1:47890，听容器“回到安卓/注销”命令
 │   ├── nx_and_back_handler.sh         # back / logout / reboot / shutdown
 │   ├── nx_wifi_takeover.sh            # 读取 Android WiFi 配置 → 启动容器 NM
-│   ├── nx_bt_bridge_start.sh          # 启动 HIDL HAL → hci0 桥
+│   ├── nx_bt_bridge_start.sh          # 把桥复制到 tmp runtime 并启动 HIDL HAL → hci0 桥
 │   ├── nx_bt_bridge_stop.sh
 │   ├── nx_armada_copy.sh              # 宿主机脚本写入容器 helper
-│   └── nx_armada_apply_lang.sh        # 容器中文环境/字体/输入法一次性设置
+│   ├── nx_armada_apply_lang.sh        # 容器中文环境/字体/输入法一次性设置
+│   └── bt_fw_setup.sh                 # 可选：为内核固件加载器准备 WCN7850 固件路径
+├── module/
+│   ├── build-module.sh       # 用编译好的 aa-bridge/nx-bt-bridge 组装 nx_enter_drm-*.zip
+│   └── nx_enter_drm/         # KernelSU/ReSukiSU 模块模板
+│       ├── module.prop
+│       ├── action.sh         # 模块动作入口
+│       ├── enter_drm.sh      # 检查模块 android/ 载荷并启动后台 worker
+│       ├── worker.sh         # 调 android/ 下的 prep/restore，并启动容器 DRM 会话
+│       └── start.png         # 模块动作图标
 ├── container/                # 部署到容器 /opt/nx-drm
 │   ├── armada_drm_start.sh / armada_drm_stop.sh       # Plasma DRM 会话
 │   ├── armada_gamemode_start.sh / armada_gamemode_stop.sh  # Steam Game Mode（gamescope）
@@ -72,29 +83,49 @@ devices/nx729j/
 
 ## 构建与部署
 
-在 Android 宿主（需 root）和 Droidspaces Armada 容器中分别部署：
+Android 侧载荷（所有 `android/*.sh` 与 `aa-bridge`、`nx-bt-bridge`）随 KernelSU 模块
+`nx_enter_drm` 一起安装，位于 `/data/adb/modules/nx_enter_drm/android/`，不再需要手工部署到
+`/data/local/tmp`；清理 tmp 不会丢失入口脚本和二进制。运行期日志、PID、WiFi 接管标记和
+交还诊断仍留在 `/data/local/tmp`（纯临时数据，丢失会由下次进入自动重建；放这里也有
+SELinux 原因：`cmd`/`settings`/`input` 以 system_server 域运行，需要能写继承的 stdout，
+而 `/data/adb` 下的 `adb_data_file` 会被 avc 拒绝）。另外 `nx-bt-bridge` 每次启动会从模块
+重新复制到 `/data/local/tmp/nx_enter_drm_runtime/`，因为 Android linker 只对
+`/data/local/tmp` 下的可执行文件开放 `unrestricted` namespace，才能 dlopen vendor 的
+`libbt-hidlclient.so`。
 
 ```sh
-# 1) 用 NDK 编译两个设备侧二进制
+# 1) 用 NDK 编译两个 Android 宿主侧二进制
 NDK=/path/to/android-ndk
+mkdir -p /tmp/nx729j-bin
 $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android34-clang \
-  -O2 -o aa-bridge devices/nx729j/src/aa-bridge.c -ldl
+  -O2 -o /tmp/nx729j-bin/aa-bridge devices/nx729j/src/aa-bridge.c -ldl
+# nx-bt-bridge 静态链接 libc++，避免模块目录启动时找不到 libc++_shared.so
 $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android34-clang++ \
-  -O2 -std=c++17 -o nx-bt-bridge devices/nx729j/src/nx-bt-bridge.cpp -ldl
+  -O2 -std=c++17 -static-libstdc++ -o /tmp/nx729j-bin/nx-bt-bridge \
+  devices/nx729j/src/nx-bt-bridge.cpp -ldl
 
-# 2) Android 宿主侧
-adb push aa-bridge nx-bt-bridge /data/local/tmp/
-adb push devices/nx729j/android/nx_*.sh /data/local/tmp/
-adb shell su -c 'chmod 755 /data/local/tmp/aa-bridge /data/local/tmp/nx-bt-bridge /data/local/tmp/nx_*.sh'
+# 2) 组装 KernelSU/ReSukiSU 模块 zip（Android 脚本与二进制都打进模块 android/）
+devices/nx729j/module/build-module.sh /tmp/nx_enter_drm-2026.12.25.zip /tmp/nx729j-bin
 
-# 3) 容器侧（把 devices/nx729j/container/* 放到 /opt/nx-drm/，保持可执行权限）
+# 3) 在 KernelSU 管理器里安装该 zip（或解压覆盖 /data/adb/modules/nx_enter_drm/ 后重进）
+#    模块 zip 内：
+#      module.prop, action.sh, enter_drm.sh, worker.sh, start.png
+#      android/*.sh, android/aa-bridge, android/nx-bt-bridge, android/bt_fw_setup.sh
+
+# 4) 容器侧（把 devices/nx729j/container/* 放到 /opt/nx-drm/，保持可执行权限）
 ```
 
-触发入口沿用 KernelSU 模块 `nx_enter_drm`：其 worker 调用
-`/data/local/tmp/nx_armada_drm_prep.sh`，随后执行
+触发入口是 KernelSU 模块 `nx_enter_drm` 的模块动作：`action.sh` → `enter_drm.sh` →
+后台 `worker.sh`，worker 调用模块内 `android/nx_armada_drm_prep.sh`，随后执行
 `droidspaces -n Armada run -- /opt/nx-drm/armada_drm_start.sh`。
-桌面“回到安卓”、电源菜单“退出 DRM/注销/重启/关机”通过容器
-`nx-back-to-android.sh` 连宿主 `127.0.0.1:47890`，由 `nx_and_back_handler.sh` 分发。
+桌面“回到安卓”、电源菜单“退出 DRM / 注销 / 重启 / 关机”通过容器
+`nx-back-to-android.sh` 连宿主 `127.0.0.1:47890`，由模块内 `android/nx_and_back_handler.sh` 分发。
+运行期状态与日志在 `/data/local/tmp/`（`nx_enter_drm.log`、`nx_restore_stuck/`、
+`aa_bridge.log`、`nx_bt_bridge.log` 等）。
+
+Release 资产同时提供：
+- `nx729j-armada-aarch64.tar.gz`：脚本、源码、编译好的二进制与模块模板；
+- `nx_enter_drm-<version>.zip`：可直接安装的 KernelSU/ReSukiSU 模块（Android 侧自包含）。
 
 ## 已验证与已知限制
 

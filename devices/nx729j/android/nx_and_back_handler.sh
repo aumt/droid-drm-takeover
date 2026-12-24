@@ -1,7 +1,11 @@
 #!/system/bin/sh
+DIR=${0%/*}
+[ "$DIR" = "$0" ] && DIR=.
+STATE=/data/local/tmp
+mkdir -p "$STATE" 2>/dev/null || true
 # Triggered by a local TCP connection from the Armada container.
 # First line is the command: back (default) | reboot | shutdown
-LOG=/data/local/tmp/nx_and_back.log
+LOG=$STATE/nx_and_back.log
 CMD=$(head -n 1 2>/dev/null | tr -d '\r\n \t')
 CMD=${CMD:-back}
 
@@ -38,7 +42,7 @@ case "$CMD" in
     "$DS" -n Armada run -- /opt/nx-drm/nx-stop-display.sh
     sleep 1
     # Release the CRTC / return to Android userspace.
-    /data/local/tmp/nx_armada_drm_restore.sh
+    sh "$DIR/nx_armada_drm_restore.sh"
     ;;
 esac
 echo "=== $(date) done ==="

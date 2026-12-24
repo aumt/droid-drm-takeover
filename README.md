@@ -21,6 +21,7 @@
   - **droid-audio-bridge**：NX729J 无 AIDL 音频 HAL，改用 AAudio 路线（`aa-bridge` + PipeWire monitor，TCP 44777），并修复 Nubia 独立扬声器音量键 `volume_music_speaker`（0..150，过低会近乎无声）；
   - **droid-bluetooth-bridge**：NX729J 仅提供 HIDL 1.1 `IBluetoothHci`，改用 vendor `libbt-hidlclient.so` 做 HIDL 客户端，经 pty `N_HCI`/H4 注册 `hci0` 给容器 BlueZ；同时改写 WCN7850 对 `0x0c5a` 的 `Command Disallowed` 应答，蓝牙扫描已可用（配对密钥不与 Android 共享）。
 - **其他已验证能力**：KWin/Plasma 与 Steam Game Mode 切换、音量 ±（2% 步进）、电源短按息屏/长按 2×2 田字形菜单（退出 DRM / 注销 / 重启 / 关机）、电源+音量下截屏、Plasma 面板原生电池 applet、WiFi NetworkManager 接管与交还、交还时停 netd 规避 `zygote_secondary` 卡死。
+- **宿主部署**：Android 侧辅助脚本与 `aa-bridge` / `nx-bt-bridge` 已内置到 KernelSU 模块 `nx_enter_drm`（模块内 `android/`），运行期状态/日志仍在 `/data/local/tmp`（临时数据，可自动重建）；Release 同时提供可安装模块 zip，清理 `/data/local/tmp` 不会丢失部署。
 - **状态与限制**：目前仅在 NX729J 验证；蓝牙 HID/A2DP 外设、配对密钥跨 Android 共享尚未验证；上游 `desk-takeover.sh` / installer 不适用于 NX729J。完整说明、目录结构、构建与部署见 [devices/nx729j/README.md](devices/nx729j/README.md)。
 
 ## 工作原理

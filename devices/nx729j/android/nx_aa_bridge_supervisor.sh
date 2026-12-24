@@ -1,10 +1,14 @@
 #!/system/bin/sh
+DIR=${0%/*}
+[ "$DIR" = "$0" ] && DIR=.
+STATE=/data/local/tmp
+mkdir -p "$STATE" 2>/dev/null || true
 # Keep aa-bridge alive while enabled (DRM session active). Runs as root.
-EN=/data/local/tmp/nx_aa_bridge.enable
-PIDF=/data/local/tmp/nx_aa_bridge_supervisor.pid
+EN=$STATE/nx_aa_bridge.enable
+PIDF=$STATE/nx_aa_bridge_supervisor.pid
 echo $$ > "$PIDF"
 while [ -f "$EN" ]; do
-  PORT=44777 /data/local/tmp/aa-bridge
+  PORT=44777 "$DIR/aa-bridge"
   sleep 0.5
 done
 rm -f "$PIDF"

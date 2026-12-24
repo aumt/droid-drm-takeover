@@ -1,0 +1,7 @@
+id=nx_enter_drm
+name=红魔8S Pro · 进入 DRM 桌面
+version=2026.12.25
+versionCode=2026122501
+author=aumt
+description=点击左侧的启动按钮：冻结 Android 显示栈并进入 Armada 的 Plasma DRM 桌面。需要已配置 Droidspaces 的 Armada 容器；回到 Android 请使用桌面上的“回到安卓”快捷方式。宿主机辅助脚本与 aa-bridge/nx-bt-bridge 已内置于模块 android/ 目录。
+actionIcon=start.png
