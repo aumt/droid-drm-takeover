@@ -74,6 +74,7 @@ devices/nx729j/
 │   ├── nx-ensure-battery-applet.sh  # 确保 Plasma 面板原生电池 applet
 │   ├── nx-bt-up.sh             # 等 hci0 出现并 bluetoothctl power on
 │   ├── nx-back-to-android.sh / nx-stop-display.sh
+│   ├── nx-return-to-gamemode.sh  # 桌面“Return to Game Mode”快捷方式：向宿主请求切到 Steam Game Mode
 │   ├── nx-wifi-start.sh / nx-wifi-stop.sh / import_wifi_nm.py
 │   ├── nx_mock_logind.py       # KWin 用的 mock logind
 │   └── nx-sysbus.conf          # 私有 mock system bus（仅 KWin 用）

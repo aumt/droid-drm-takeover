@@ -1,7 +1,7 @@
 #!/bin/bash
 # "回到安卓" — request the Android host root listener to stop the Armada DRM
 # session and restore SurfaceFlinger / composer / system_server.
-# Optional argument: back (default) | reboot | shutdown
+# Optional argument: back (default) | reboot | shutdown | logout | gamemode
 CMD="${1:-back}"
 LOG="/tmp/nx-back-to-android-$(id -u).log"
 mkdir -p /tmp

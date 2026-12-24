@@ -4,7 +4,7 @@ DIR=${0%/*}
 STATE=/data/local/tmp
 mkdir -p "$STATE" 2>/dev/null || true
 # Triggered by a local TCP connection from the Armada container.
-# First line is the command: back (default) | reboot | shutdown
+# First line is the command: back (default) | reboot | shutdown | logout | gamemode
 LOG=$STATE/nx_and_back.log
 CMD=$(head -n 1 2>/dev/null | tr -d '\r\n \t')
 CMD=${CMD:-back}
@@ -33,6 +33,11 @@ case "$CMD" in
     timeout 120 "$DS" -n Armada run -- sh -c \
       '/opt/nx-drm/armada_drm_stop.sh; sleep 1; /opt/nx-drm/armada_drm_start.sh' >> "$LOG" 2>&1
     echo "logout: session restarted rc=$?"
+    ;;
+  gamemode)
+    echo "gamemode: switching Armada DRM session to Steam Game Mode"
+    timeout 180 "$DS" -n Armada run -- /opt/nx-drm/armada_gamemode_start.sh >> "$LOG" 2>&1
+    echo "gamemode: switch rc=$?"
     ;;
   *)
     if [ "$CMD" != "back" ]; then
