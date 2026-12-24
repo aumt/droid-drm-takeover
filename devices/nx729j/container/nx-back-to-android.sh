@@ -3,7 +3,7 @@
 # session and restore SurfaceFlinger / composer / system_server.
 # Optional argument: back (default) | reboot | shutdown
 CMD="${1:-back}"
-LOG=/tmp/nx-back-to-android.log
+LOG="/tmp/nx-back-to-android-$(id -u).log"
 mkdir -p /tmp
 {
   echo "=== $(date '+%F %T') request command=$CMD ==="
