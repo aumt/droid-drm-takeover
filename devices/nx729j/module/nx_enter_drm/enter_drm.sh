@@ -57,6 +57,8 @@ if ! mkdir "$LOCK" 2>/dev/null; then
 fi
 
 DS=/system/bin/droidspaces
+[ -x "$DS" ] || DS=/data/local/Droidspaces/bin/droidspaces
+[ -x "$DS" ] || DS=/vendor/bin/droidspaces
 if [ ! -x "$DS" ]; then
     rm -rf "$LOCK"
     log "找不到 droidspaces"

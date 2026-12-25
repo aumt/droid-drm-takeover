@@ -8,12 +8,15 @@ STATE=/data/local/tmp
 mkdir -p "$STATE" 2>/dev/null || true
 LOG=$STATE/nx_enter_drm.log
 LOCK=$STATE/nx_enter_drm.lock
+DS=/system/bin/droidspaces
+[ -x "$DS" ] || DS=/data/local/Droidspaces/bin/droidspaces
+[ -x "$DS" ] || DS=/vendor/bin/droidspaces
 exec >> "$LOG" 2>&1
 echo "=== $(date) nx_enter_drm worker begin ==="
 
 # Ensure required device nodes exist inside the container even on a fresh
 # Droidspaces container (DRM card0/renderD128, touchscreen event8).
-timeout 10 /system/bin/droidspaces -n Armada run -- sh -c '
+timeout 10 "$DS" -n Armada run -- sh -c '
 mkdir -p /dev/dri /dev/input
 [ -c /dev/dri/card0 ] || mknod /dev/dri/card0 c 226 0
 [ -c /dev/dri/renderD128 ] || mknod /dev/dri/renderD128 c 226 128
@@ -31,7 +34,7 @@ fi
 sh "$HELPER_DIR/nx_armada_drm_prep.sh"
 
 # Start Plasma/KWin DRM session inside the Armada container.
-timeout 90 /system/bin/droidspaces -n Armada run -- /opt/nx-drm/armada_drm_start.sh
+timeout 90 "$DS" -n Armada run -- /opt/nx-drm/armada_drm_start.sh
 RC=$?
 echo "nx_enter_drm worker start rc=$RC $(date)"
 

@@ -12,13 +12,16 @@ mkdir -p "$STATE" 2>/dev/null || true
 #    Instead, cleanly restart zygote so a fresh system_server binds to the new SF.
 # 4) Wait for the new system_server to finish booting, then re-enable Android WiFi.
 LOG=$STATE/nx_enter_drm.log
+DS=/system/bin/droidspaces
+[ -x "$DS" ] || DS=/data/local/Droidspaces/bin/droidspaces
+[ -x "$DS" ] || DS=/vendor/bin/droidspaces
 STUCKDIR=$STATE/nx_restore_stuck
 # Stop the Bluetooth HAL bridge first (closing pty unregisters hci0 and lets
 # Android's own Bluetooth stack reclaim the HIDL HAL after zygote restart).
 sh "$DIR/nx_bt_bridge_stop.sh" >> "$LOG" 2>&1 || true
 sh "$DIR/nx_aa_bridge_stop.sh" >> "$LOG" 2>&1
-/system/bin/droidspaces -n Armada run -- /opt/nx-drm/nx-audio-stop.sh >> "$LOG" 2>&1
-/system/bin/droidspaces -n Armada run -- /opt/nx-drm/nx-wifi-stop.sh >> "$LOG" 2>&1
+"$DS" -n Armada run -- /opt/nx-drm/nx-audio-stop.sh >> "$LOG" 2>&1
+"$DS" -n Armada run -- /opt/nx-drm/nx-wifi-stop.sh >> "$LOG" 2>&1
 
 OLDSS=$(cat $STATE/nx_armada_sysserver.pid 2>/dev/null)
 [ -n "$OLDSS" ] || OLDSS=$(pidof system_server 2>/dev/null | awk '{print $1}')

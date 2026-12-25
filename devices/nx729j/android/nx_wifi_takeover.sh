@@ -8,6 +8,8 @@ mkdir -p "$STATE" 2>/dev/null || true
 LOG=$STATE/nx_wifi_takeover.log
 ACTIVE=$STATE/nx_wifi_takeover.active
 DS=/system/bin/droidspaces
+[ -x "$DS" ] || DS=/data/local/Droidspaces/bin/droidspaces
+[ -x "$DS" ] || DS=/vendor/bin/droidspaces
 echo "=== $(date '+%F %T') nx_wifi_takeover begin ===" >> "$LOG"
 rm -f "$ACTIVE"
 

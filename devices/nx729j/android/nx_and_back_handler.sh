@@ -34,6 +34,8 @@ echo $$ > "$LOCK/pid"
 trap 'rm -rf "$LOCK"' 0
 
 DS=/system/bin/droidspaces
+[ -x "$DS" ] || DS=/data/local/Droidspaces/bin/droidspaces
+[ -x "$DS" ] || DS=/vendor/bin/droidspaces
 case "$CMD" in
   reboot)
     echo "power: reboot"
