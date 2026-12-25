@@ -18,6 +18,10 @@ if pgrep -f '/opt/nx-drm/kwinwrap_nx' >/dev/null 2>&1 || pgrep -u armada -f 'kwi
 fi
 
 # 2) clean previous gamemode leftovers
+rm -f /run/nx-gamemode.run
+pkill -TERM -f '/opt/nx-drm/nx-gamemode-supervisor.sh' 2>/dev/null || true
+sleep 0.3
+pkill -KILL -f '/opt/nx-drm/nx-gamemode-supervisor.sh' 2>/dev/null || true
 pkill -TERM -u armada -f 'gamescope-session-plus|gamescope|steamwebhelper|steam_notif_daemon|mangoapp|steamrtarm64/steam|SteamLaunch' 2>/dev/null || true
 sleep 1
 pkill -KILL -u armada -f 'gamescope-session-plus|gamescope|steamwebhelper|steam_notif_daemon|mangoapp|steamrtarm64/steam|SteamLaunch' 2>/dev/null || true
@@ -95,10 +99,10 @@ LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 LANGUAGE=zh_CN:zh \
 XDG_CURRENT_DESKTOP=gamescope XDG_SESSION_DESKTOP=gamescope DESKTOP_SESSION=gamescope XDG_SESSION_TYPE=wayland \
 GAMESCOPE_BIN=/opt/nx-drm/gamescope_wrap LIBSEAT_BACKEND=noop \
 BACKEND=drm OUTPUT_CONNECTOR=DSI-1 ORIENTATION=$GM_ORIENTATION FORCE_COMPOSITION_ROTATION=1"
-nohup setsid runuser -u armada -- env -i $GMENV \
-  /usr/share/gamescope-session-plus/gamescope-session-plus steam \
-  > "$LOG/gamemode.log" 2>&1 < /dev/null &
-echo $! > /run/nx-armada-gamemode.pid
+printf '%s\n' "$GMENV" > /run/nx-gamemode.env
+chmod 600 /run/nx-gamemode.env
+rm -f "$LOG/gamemode_supervisor.log"
+nohup setsid /opt/nx-drm/nx-gamemode-supervisor.sh >/dev/null 2>&1 < /dev/null &
 
 for i in $(seq 1 60); do pgrep -u armada -x gamescope >/dev/null 2>&1 && break; sleep 0.5; done
 sleep 12

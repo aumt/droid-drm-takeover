@@ -68,6 +68,7 @@ devices/nx729j/
 │   ├── armada_drm_start.sh / armada_drm_stop.sh       # Plasma DRM 会话（含动态输入节点发现、Plasma 音量步进 2%）
 │   ├── nx-input-setup.sh       # 按 sysfs 名称动态 mknod 输入节点，写 /run/nx-input.env
 │   ├── armada_gamemode_start.sh / armada_gamemode_stop.sh  # Steam Game Mode（gamescope）
+│   ├── nx-gamemode-supervisor.sh  # 守护 gamescope-session-plus，重启 Steam 后自动重新拉起 Game Mode
 │   ├── nx-audio-start.sh / nx-audio-stop.sh / nx-audio-feeder.sh
 │   ├── nx-keyd.py              # 按键守护：音量 ±（2% 步进）、电源短按背光、长按电源菜单、电源+音量下截屏
 │   ├── nx-power-menu.py / .sh  # PySide6 2×2 田字形菜单：退出 DRM / 注销 / 重启 / 关机
