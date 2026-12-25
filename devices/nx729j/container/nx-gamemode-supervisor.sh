@@ -18,6 +18,7 @@ while [ -f "$RUN" ]; do
   GMENV=""
   IFS= read -r GMENV < "$ENVF" || true
   echo "=== $(date '+%F %T') gamemode session start ===" >> "$LOG/gamemode_supervisor.log"
+  /opt/nx-drm/nx-steam-webhelper-fix.sh >> "$LOG/gamemode_start.log" 2>&1 || true
   runuser -u armada -- env -i $GMENV /usr/share/gamescope-session-plus/gamescope-session-plus steam >> "$LOG/gamemode.log" 2>&1 < /dev/null
   rc=$?
   echo "=== $(date '+%F %T') gamemode session exited rc=$rc ===" >> "$LOG/gamemode_supervisor.log"
