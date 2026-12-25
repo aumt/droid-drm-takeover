@@ -69,6 +69,8 @@ devices/nx729j/
 │   ├── nx-input-setup.sh       # 按 sysfs 名称动态 mknod 输入节点，写 /run/nx-input.env
 │   ├── armada_gamemode_start.sh / armada_gamemode_stop.sh  # Steam Game Mode（gamescope）
 │   ├── nx-gamemode-supervisor.sh  # 守护 gamescope-session-plus，重启 Steam 后自动重新拉起 Game Mode
+│   ├── nx-input-watch.sh       # Game Mode 热插拔监听：为新 USB event/hidraw 自动 mknod 并触发 udev
+│   ├── nx-steam-webhelper-fix.sh  # 修正 Steam CEF：启用 Kopper 硬件加速并解除 taskset 0x7c 绑核
 │   ├── nx-audio-start.sh / nx-audio-stop.sh / nx-audio-feeder.sh
 │   ├── nx-keyd.py              # 按键守护：音量 ±（2% 步进）、电源短按背光、长按电源菜单、电源+音量下截屏
 │   ├── nx-power-menu.py / .sh  # PySide6 2×2 田字形菜单：退出 DRM / 注销 / 重启 / 关机
@@ -137,6 +139,7 @@ Release 资产同时提供：
 
 - KWin/Plasma DRM 上屏、触摸、WiFi 接管及返回 Android 后恢复；Steam Game Mode 切换
 - AAudio 音频外放（`FMT=PCM_I16`，48000 Hz，双声道；`droid_out` 音量 100%；Android 扬声器音量键修正为 150）
+- Game Mode USB 外设：`nx-input-setup.sh`/`nx-input-watch.sh` 为容器动态创建全部 `/dev/input/event*` 与 `/dev/hidraw*` 节点（Droidspaces 不自动热插拔新 USB 节点）；Steam CEF 通过 `nx-steam-webhelper-fix.sh` 启用 Kopper 并获得全核调度
 - Game Mode：`libnxdrm_shim.so` 让 gamescope 把 `goodix_ts` 关联到内部 DSI-1 connector，触摸跟随 gamescope 当前方向动态旋转；`armada_gamemode_start.sh` 读取 KWin `kwinoutputconfig.json` 中 DSI-1 的 `transform` 并映射为 `ORIENTATION`（`Rotated270`=right、`Rotated90`=left、`Rotated180`=upsidedown、`Normal`=normal），Game Mode 跟随桌面模式旋转
 - 硬件按键：由 `nx-input-setup.sh` 动态发现 input 节点（不再写死 event 编号）；音量 ± 由 `nx-keyd.py` 处理（2% 步进，上限 1.5），启动 Plasma 前把 `kglobalshortcutsrc` 的 `kmix` 音量全局快捷键写成 `none`，避免 keyd 2% 与 Plasma 默认 5%（或 2%）叠加；电源+音量下由 keyd 识别为 chord，只触发 `spectacle` 截屏、不调音量，因此截图画面不会出现音量条/OSD；电源短按息屏/亮屏、电源长按弹出 PySide6 菜单
 - Plasma 面板原生电池 applet（真实系统总线 UPower；不启动 PowerDevil/悬浮窗）

@@ -53,6 +53,29 @@ make_node "$VOLUP_EVENT"
 make_node "$VOLDOWN_EVENT"
 make_node "$JACK_EVENT"
 
+# Also create every other input event node visible in container /sys. Droidspaces
+# does not auto-populate hotplugged USB device nodes in the container /dev, so
+# gamepads/keyboards need these nodes before libinput/Steam can open them.
+for e in /sys/class/input/event*; do
+    [ -e "$e" ] || continue
+    make_node "${e##*/}"
+done
+
+# Create hidraw nodes (some controllers need them for Steam Input / hidraw).
+for h in /sys/class/hidraw/hidraw*; do
+    [ -e "$h" ] || continue
+    hn="${h##*/}"
+    if [ ! -c "/dev/$hn" ]; then
+        dev=$(cat "$h/dev" 2>/dev/null || true)
+        major="${dev%:*}"
+        minor="${dev#*:}"
+        if [ -n "$major" ] && [ "$major" != "$dev" ]; then
+            mknod "/dev/$hn" c "$major" "$minor" 2>/dev/null || true
+        fi
+    fi
+    chmod 666 "/dev/$hn" 2>/dev/null || true
+done
+
 cat > /run/nx-input.env <<EOF
 NX_TOUCH_EVENT=${TOUCH_EVENT:-event8}
 NX_KEYD_POWER_DEV=/dev/input/${POWER_EVENT:-event4}

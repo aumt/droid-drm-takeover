@@ -7,6 +7,7 @@ exec >>"$LOG/gamemode_stop.log" 2>&1
 echo "=== $(date '+%F %T') armada-gamemode stop ==="
 
 rm -f /run/nx-gamemode.run
+pkill -TERM -f '/opt/nx-drm/nx-input-watch.sh' 2>/dev/null || true
 pkill -TERM -f '/opt/nx-drm/nx-gamemode-supervisor.sh' 2>/dev/null || true
 [ -f /run/nx-armada-gamemode.pid ] && kill -TERM "$(cat /run/nx-armada-gamemode.pid)" 2>/dev/null || true
 pkill -TERM -u armada -f 'gamescope-session-plus|gamescope|steamwebhelper|steam_notif_daemon|mangoapp|steamrtarm64/steam|SteamLaunch' 2>/dev/null || true

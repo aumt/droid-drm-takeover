@@ -98,11 +98,15 @@ XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000
 LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 LANGUAGE=zh_CN:zh \
 XDG_CURRENT_DESKTOP=gamescope XDG_SESSION_DESKTOP=gamescope DESKTOP_SESSION=gamescope XDG_SESSION_TYPE=wayland \
 GAMESCOPE_BIN=/opt/nx-drm/gamescope_wrap LIBSEAT_BACKEND=noop \
-BACKEND=drm OUTPUT_CONNECTOR=DSI-1 ORIENTATION=$GM_ORIENTATION FORCE_COMPOSITION_ROTATION=1"
+BACKEND=drm OUTPUT_CONNECTOR=DSI-1 ORIENTATION=$GM_ORIENTATION FORCE_COMPOSITION_ROTATION=1 \
+FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1"
+/opt/nx-drm/nx-steam-webhelper-fix.sh >> "$LOG/gamemode_start.log" 2>&1 || true
 printf '%s\n' "$GMENV" > /run/nx-gamemode.env
 chmod 600 /run/nx-gamemode.env
 rm -f "$LOG/gamemode_supervisor.log"
 nohup setsid /opt/nx-drm/nx-gamemode-supervisor.sh >/dev/null 2>&1 < /dev/null &
+rm -f "$LOG/input-watch.log"
+nohup setsid /opt/nx-drm/nx-input-watch.sh > "$LOG/input-watch.log" 2>&1 < /dev/null &
 
 for i in $(seq 1 60); do pgrep -u armada -x gamescope >/dev/null 2>&1 && break; sleep 0.5; done
 sleep 12
