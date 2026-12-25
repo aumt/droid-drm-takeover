@@ -80,7 +80,8 @@ devices/nx729j/
 │   └── nx-sysbus.conf          # 私有 mock system bus（仅 KWin 用）
 └── src/
     ├── aa-bridge.c             # Android AAudio 桥（PCM_I16 / 48000 / 2ch）
-    └── nx-bt-bridge.cpp        # Android HIDL Bluetooth HAL → pty N_HCI/H4 → hci0 桥
+    ├── nx-bt-bridge.cpp        # Android HIDL Bluetooth HAL → pty N_HCI/H4 → hci0 桥
+    └── nxdrm_shim.c            # gamescope LD_PRELOAD 兼容 shim（DRM modifier/alpha + 触摸内屏关联）
 ```
 
 ## 构建与部署
@@ -135,6 +136,7 @@ Release 资产同时提供：
 
 - KWin/Plasma DRM 上屏、触摸、WiFi 接管及返回 Android 后恢复；Steam Game Mode 切换
 - AAudio 音频外放（`FMT=PCM_I16`，48000 Hz，双声道；`droid_out` 音量 100%；Android 扬声器音量键修正为 150）
+- Game Mode：`libnxdrm_shim.so` 让 gamescope 把 `goodix_ts` 关联到内部 DSI-1 connector，触摸跟随 gamescope 当前方向动态旋转；`armada_gamemode_start.sh` 读取 KWin `kwinoutputconfig.json` 中 DSI-1 的 `transform` 并映射为 `ORIENTATION`（`Rotated270`=right、`Rotated90`=left、`Rotated180`=upsidedown、`Normal`=normal），Game Mode 跟随桌面模式旋转
 - 硬件按键：由 `nx-input-setup.sh` 动态发现 input 节点（不再写死 event 编号）；音量 ± 由 `nx-keyd.py` 处理（2% 步进，上限 1.5），启动 Plasma 前把 `kglobalshortcutsrc` 的 `kmix` 音量全局快捷键写成 `none`，避免 keyd 2% 与 Plasma 默认 5%（或 2%）叠加；电源+音量下由 keyd 识别为 chord，只触发 `spectacle` 截屏、不调音量，因此截图画面不会出现音量条/OSD；电源短按息屏/亮屏、电源长按弹出 PySide6 菜单
 - Plasma 面板原生电池 applet（真实系统总线 UPower；不启动 PowerDevil/悬浮窗）
 - HIDL 蓝牙桥：容器 `btmgmt info` 出现 `hci0`，`bluetoothctl show` 为 `Powered: yes`，`scan on` 可发现附近 BLE 设备；返回 Android 时桥停止、`hci0` 自动注销，Android 正常启动
