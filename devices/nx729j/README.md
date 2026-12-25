@@ -78,6 +78,8 @@ devices/nx729j/
 │   ├── nx-bt-up.sh             # 等 hci0 出现并 bluetoothctl power on
 │   ├── nx-back-to-android.sh / nx-stop-display.sh
 │   ├── nx-return-to-gamemode.sh  # 桌面“Return to Game Mode”快捷方式：向宿主请求切到 Steam Game Mode
+│   ├── nx-return-to-desktop.sh   # Game Mode 的“切换到桌面模式”：向宿主请求切回 Plasma/KWin DRM 桌面
+│   ├── os-session-select         # 部署到容器 /usr/lib/os-session-select：接管 steamos-session-select 会话切换
 │   ├── nx-wifi-start.sh / nx-wifi-stop.sh / import_wifi_nm.py
 │   ├── nx_mock_logind.py       # KWin 用的 mock logind
 │   └── nx-sysbus.conf          # 私有 mock system bus（仅 KWin 用）

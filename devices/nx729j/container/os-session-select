@@ -1,0 +1,9 @@
+#!/bin/bash
+# NX729J Armada DRM takeover: route session switches through the Android host
+# root listener instead of steamos-manager, which is not available on our
+# private session bus in the manual DRM sessions.
+case "${1:-gamescope}" in
+    desktop|plasma) exec /opt/nx-drm/nx-return-to-desktop.sh ;;
+    gamescope)      exec /opt/nx-drm/nx-return-to-gamemode.sh ;;
+    *) echo "unrecognised session: ${1:-}" >&2; exit 1 ;;
+esac
